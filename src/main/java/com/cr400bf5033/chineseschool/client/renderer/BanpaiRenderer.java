@@ -17,11 +17,11 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 班牌渲染器：把班级名称竖排画在牌面中央，牌子的两面都能看到。
+ * 班牌渲染器：正反两面各自绘制自己的文字（与原版悬挂告示牌一致）。
  *
- * <p>牌面垂直于墙面，板身位于 x 6.9~8.9（相对方块中心 -0.0688 ~ +0.0563）。
- * 每一侧都会用两个相反朝向各画一次，由背面剔除决定哪一份可见，
- * 这样不必依赖「文字平面法线是 +Z 还是 -Z」的判断。</p>
+ * <p>关键点：原版告示牌用的是 {@link Font.DisplayMode#POLYGON_OFFSET}，
+ * 这样字面不会和板面 z-fighting；每面都按两个相反朝向各提交一次，
+ * 由背面剔除挑出朝向观察者的那一份。</p>
  */
 public class BanpaiRenderer implements BlockEntityRenderer<BanpaiBlockEntity, BanpaiRenderer.State> {
 
@@ -31,13 +31,13 @@ public class BanpaiRenderer implements BlockEntityRenderer<BanpaiBlockEntity, Ba
     /** 常规字号。 */
     private static final float BASE_SCALE = 0.013F;
 
-    /** 牌面两侧相对方块中心的 x 偏移（再各外推 0.0025 格避免与板面共面）。 */
-    private static final float EAST_OFFSET = 0.0563F + 0.0025F;
-    private static final float WEST_OFFSET = -(0.0688F + 0.0025F);
+    /** 牌面两侧相对方块中心的 x 距离（含 0.0025 格外推）。 */
+    private static final float SIDE_DISTANCE = 0.070F;
 
     /** 渲染状态。 */
     public static class State extends BlockEntityRenderState {
-        public String text = "";
+        public String front = "";
+        public String back = "";
         public Direction facing = Direction.NORTH;
     }
 
@@ -53,36 +53,46 @@ public class BanpaiRenderer implements BlockEntityRenderer<BanpaiBlockEntity, Ba
     public void extractRenderState(BanpaiBlockEntity banpai, State state, float partialTick, Vec3 cameraPos,
                                    ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderer.super.extractRenderState(banpai, state, partialTick, cameraPos, overlay);
-        state.text = banpai.getText();
+        state.front = banpai.getFrontText();
+        state.back = banpai.getBackText();
         state.facing = banpai.getBlockState().getValue(BanpaiBlock.FACING);
     }
 
     @Override
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (state.text == null || state.text.isEmpty()) {
+        Font font = Minecraft.getInstance().font;
+        pose.pushPose();
+        pose.translate(0.5F, 0.5F, 0.5F);
+        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(-state.facing.toYRot())));
+        // 牌面法线沿 ±X：一面朝 +X，另一面朝 -X
+        drawFace(pose, collector, font, state, state.front, SIDE_DISTANCE);
+        drawFace(pose, collector, font, state, state.back, -SIDE_DISTANCE);
+        pose.popPose();
+    }
+
+    /** 在距离方块中心 distance（沿 X 轴）的位置绘制该面的竖排文字。 */
+    private static void drawFace(PoseStack pose, SubmitNodeCollector collector, Font font, State state,
+                                 String text, float distance) {
+        if (text == null || text.isEmpty()) {
             return;
         }
-        Font font = Minecraft.getInstance().font;
-        String text = state.text;
-        // 字数多时自动缩小，避免超出牌面
         float lineHeight = font.lineHeight;
         float scale = Math.min(BASE_SCALE, MAX_TEXT_HEIGHT / (text.length() * lineHeight));
         float totalHeight = text.length() * lineHeight;
 
-        pose.pushPose();
-        pose.translate(0.5F, 0.5F, 0.5F);
-        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(-state.facing.toYRot())));
-        // 牌面垂直于墙面（法线沿 ±X）：文字转 90 度让字面与板面平行
-        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(90.0)));
-        pose.scale(-scale, -scale, scale);
-
-        for (int i = 0; i < text.length(); i++) {
-            FormattedCharSequence piece = FormattedCharSequence.forward(String.valueOf(text.charAt(i)), Style.EMPTY);
-            float width = font.width(piece);
-            // SEE_THROUGH：关闭深度测试，从牌子的任意一侧都能看到
-            collector.submitText(pose, -width / 2.0F, i * lineHeight - totalHeight / 2.0F, piece,
-                    false, Font.DisplayMode.SEE_THROUGH, state.lightCoords, 0xFF000000, 0, 0);
+        // 两个相反朝向各画一次，保证从这一侧总能看到正字
+        for (float rotation : new float[]{90.0F, 270.0F}) {
+            pose.pushPose();
+            pose.translate(distance, 0.0F, 0.0F);
+            pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(rotation)));
+            pose.scale(-scale, -scale, scale);
+            for (int i = 0; i < text.length(); i++) {
+                FormattedCharSequence piece = FormattedCharSequence.forward(String.valueOf(text.charAt(i)), Style.EMPTY);
+                float width = font.width(piece);
+                collector.submitText(pose, -width / 2.0F, i * lineHeight - totalHeight / 2.0F, piece,
+                        false, Font.DisplayMode.POLYGON_OFFSET, state.lightCoords, 0xFF000000, 0, 0);
+            }
+            pose.popPose();
         }
-        pose.popPose();
     }
 }

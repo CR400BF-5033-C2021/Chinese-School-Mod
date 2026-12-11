@@ -12,5 +12,7 @@
   "block.chinese_school.banpai": "Class Sign",
   "item.chinese_school.banpai": "Class Sign",
   "container.chinese_school.banpai": "Class Sign",
-  "container.chinese_school.jiangtai": "Lectern Desk"
+  "container.chinese_school.jiangtai": "Lectern Desk",
+  "container.chinese_school.banpai.front": "Front",
+  "container.chinese_school.banpai.back": "Back"
 }

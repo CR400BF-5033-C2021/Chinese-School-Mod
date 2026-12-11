@@ -12,52 +12,66 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
 /**
- * 班牌的方块实体：保存班级名称，并同步给客户端用于渲染。
+ * 班牌的方块实体：正反两面各存一份班级名称（与原版告示牌一致），并同步给客户端渲染。
  */
 public class BanpaiBlockEntity extends BlockEntity {
 
-    /** 名称最大长度。 */
+    /** 单面名称最大长度。 */
     public static final int MAX_LENGTH = 12;
 
-    private String text = "";
+    private String frontText = "";
+    private String backText = "";
 
     public BanpaiBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BANPAI.get(), pos, state);
     }
 
-    public String getText() {
-        return this.text;
+    public String getFrontText() {
+        return this.frontText;
     }
 
-    public void setText(String text) {
-        String trimmed = text == null ? "" : text.strip();
-        if (trimmed.length() > MAX_LENGTH) {
-            trimmed = trimmed.substring(0, MAX_LENGTH);
-        }
-        this.text = trimmed;
+    public String getBackText() {
+        return this.backText;
+    }
+
+    /** 同时设置两面文字。 */
+    public void setTexts(String front, String back) {
+        this.frontText = sanitize(front);
+        this.backText = sanitize(back);
         this.setChanged();
         if (this.level != null && !this.level.isClientSide()) {
             this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), Block.UPDATE_ALL);
         }
     }
 
+    private static String sanitize(String text) {
+        String trimmed = text == null ? "" : text.strip();
+        if (trimmed.length() > MAX_LENGTH) {
+            trimmed = trimmed.substring(0, MAX_LENGTH);
+        }
+        return trimmed;
+    }
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        output.putString("Text", this.text);
+        output.putString("FrontText", this.frontText);
+        output.putString("BackText", this.backText);
     }
 
     @Override
     public void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        this.text = input.getStringOr("Text", "");
+        this.frontText = input.getStringOr("FrontText", "");
+        this.backText = input.getStringOr("BackText", "");
     }
 
-    /** 让客户端在区块加载/更新时拿到文字。 */
+    /** 让客户端在区块加载/更新时拿到两面的文字。 */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        tag.putString("Text", this.text);
+        tag.putString("FrontText", this.frontText);
+        tag.putString("BackText", this.backText);
         return tag;
     }
 

@@ -12,5 +12,7 @@
   "block.chinese_school.banpai": "班牌",
   "item.chinese_school.banpai": "班牌",
   "container.chinese_school.banpai": "班牌",
-  "container.chinese_school.jiangtai": "讲台"
+  "container.chinese_school.jiangtai": "讲台",
+  "container.chinese_school.banpai.front": "正面（朝外）",
+  "container.chinese_school.banpai.back": "背面（朝内）"
 }

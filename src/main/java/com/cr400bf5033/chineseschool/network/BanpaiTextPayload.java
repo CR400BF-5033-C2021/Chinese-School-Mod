@@ -10,9 +10,11 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * 客户端提交班级名称给服务端。
+ * 客户端提交班牌两面的班级名称给服务端。
  */
-public record BanpaiTextPayload(BlockPos pos, String text) implements CustomPacketPayload {
+public record BanpaiTextPayload(BlockPos pos, String front, String back) implements CustomPacketPayload {
+
+    private static final int MAX_BYTES = BanpaiBlockEntity.MAX_LENGTH * 4;
 
     public static final Type<BanpaiTextPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath("chinese_school", "banpai_text"));
@@ -20,9 +22,10 @@ public record BanpaiTextPayload(BlockPos pos, String text) implements CustomPack
     public static final StreamCodec<FriendlyByteBuf, BanpaiTextPayload> CODEC = StreamCodec.of(
             (buf, payload) -> {
                 buf.writeBlockPos(payload.pos());
-                buf.writeUtf(payload.text(), BanpaiBlockEntity.MAX_LENGTH * 4);
+                buf.writeUtf(payload.front(), MAX_BYTES);
+                buf.writeUtf(payload.back(), MAX_BYTES);
             },
-            buf -> new BanpaiTextPayload(buf.readBlockPos(), buf.readUtf(BanpaiBlockEntity.MAX_LENGTH * 4)));
+            buf -> new BanpaiTextPayload(buf.readBlockPos(), buf.readUtf(MAX_BYTES), buf.readUtf(MAX_BYTES)));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -41,7 +44,7 @@ public record BanpaiTextPayload(BlockPos pos, String text) implements CustomPack
                 return;
             }
             if (level.getBlockEntity(pos) instanceof BanpaiBlockEntity banpai) {
-                banpai.setText(payload.text());
+                banpai.setTexts(payload.front(), payload.back());
             }
         });
     }
