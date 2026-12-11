@@ -59,14 +59,16 @@ public class BanpaiRenderer implements BlockEntityRenderer<BanpaiBlockEntity, Ba
         pose.pushPose();
         pose.translate(0.5F, 0.5F, 0.5F);
         pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(-state.facing.toYRot())));
-        // 牌面垂直于墙面：两侧各画一份，保证两面都能看到
-        drawSide(pose, collector, font, state, 90.0F);
-        drawSide(pose, collector, font, state, 270.0F);
+        // 牌面垂直于墙面：两侧各画一份，沿各自法线（+Z 方向）推到板面外侧
+        // 牌面在 x 6.9~8.9（相对方块中心为 -0.0688 ~ +0.0563），两侧偏移不同
+        drawSide(pose, collector, font, state, 90.0F, 0.0583F);
+        drawSide(pose, collector, font, state, 270.0F, 0.0708F);
         pose.popPose();
     }
 
-    /** 在牌面的一侧绘制竖排文字。 */
-    private static void drawSide(PoseStack pose, SubmitNodeCollector collector, Font font, State state, float rotation) {
+    /** 在牌面的一侧绘制竖排文字；distance 为沿该侧法线推出的距离。 */
+    private static void drawSide(PoseStack pose, SubmitNodeCollector collector, Font font, State state,
+                                 float rotation, float distance) {
         String text = state.text;
         if (text.isEmpty()) {
             return;
@@ -77,7 +79,7 @@ public class BanpaiRenderer implements BlockEntityRenderer<BanpaiBlockEntity, Ba
 
         pose.pushPose();
         pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(rotation)));
-        pose.translate(0.0F, 0.0F, -0.063F);
+        pose.translate(0.0F, 0.0F, distance);
         pose.scale(-scale, -scale, scale);
 
         float totalHeight = text.length() * lineHeight;
