@@ -67,34 +67,34 @@ public class BanpaiRenderer implements BlockEntityRenderer<BanpaiBlockEntity, Ba
         pose.pushPose();
         pose.translate(0.5F, 0.5F, 0.5F);
         pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(-state.facing.toYRot())));
-        drawSide(pose, collector, font, state, EAST_OFFSET);
-        drawSide(pose, collector, font, state, WEST_OFFSET);
+        // 西面：历史版本验证过 90° + 沿局部 -Z 外推可见
+        drawSide(pose, collector, font, state, 90.0F, -WEST_OFFSET);
+        // 东面：镜像参数
+        drawSide(pose, collector, font, state, 270.0F, EAST_OFFSET);
         pose.popPose();
     }
 
-    /** 在牌面一侧绘制竖排文字（两种朝向各画一次，保证从该侧总能看到一份）。 */
-    private static void drawSide(PoseStack pose, SubmitNodeCollector collector, Font font, State state, float offsetX) {
+    /** 在牌面一侧绘制竖排文字：先按 rotation 定向，再沿局部 -Z 外推 distance。 */
+    private static void drawSide(PoseStack pose, SubmitNodeCollector collector, Font font, State state,
+                                 float rotation, float distance) {
         String text = state.text;
         if (text.isEmpty()) {
             return;
         }
         float lineHeight = font.lineHeight;
-        // 字数多时自动缩小，避免超出牌面
         float scale = Math.min(BASE_SCALE, MAX_TEXT_HEIGHT / (text.length() * lineHeight));
         float totalHeight = text.length() * lineHeight;
 
-        for (float rotation : new float[]{90.0F, 270.0F}) {
-            pose.pushPose();
-            pose.translate(offsetX, 0.0F, 0.0F);
-            pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(rotation)));
-            pose.scale(-scale, -scale, scale);
-            for (int i = 0; i < text.length(); i++) {
-                FormattedCharSequence piece = FormattedCharSequence.forward(String.valueOf(text.charAt(i)), Style.EMPTY);
-                float width = font.width(piece);
-                collector.submitText(pose, -width / 2.0F, i * lineHeight - totalHeight / 2.0F, piece,
-                        false, Font.DisplayMode.NORMAL, state.lightCoords, 0xFF000000, 0, 0);
-            }
-            pose.popPose();
+        pose.pushPose();
+        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(rotation)));
+        pose.translate(0.0F, 0.0F, -distance);
+        pose.scale(-scale, -scale, scale);
+        for (int i = 0; i < text.length(); i++) {
+            FormattedCharSequence piece = FormattedCharSequence.forward(String.valueOf(text.charAt(i)), Style.EMPTY);
+            float width = font.width(piece);
+            collector.submitText(pose, -width / 2.0F, i * lineHeight - totalHeight / 2.0F, piece,
+                    false, Font.DisplayMode.NORMAL, state.lightCoords, 0xFF000000, 0, 0);
         }
+        pose.popPose();
     }
 }
