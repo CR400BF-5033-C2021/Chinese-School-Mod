@@ -63,37 +63,25 @@ public class BanpaiRenderer implements BlockEntityRenderer<BanpaiBlockEntity, Ba
             return;
         }
         Font font = Minecraft.getInstance().font;
-
-        pose.pushPose();
-        pose.translate(0.5F, 0.5F, 0.5F);
-        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(-state.facing.toYRot())));
-        // 西面：历史版本验证过 90° + 沿局部 -Z 外推可见
-        drawSide(pose, collector, font, state, 90.0F, -WEST_OFFSET);
-        // 东面：镜像参数
-        drawSide(pose, collector, font, state, 270.0F, EAST_OFFSET);
-        pose.popPose();
-    }
-
-    /** 在牌面一侧绘制竖排文字：先按 rotation 定向，再沿局部 -Z 外推 distance。 */
-    private static void drawSide(PoseStack pose, SubmitNodeCollector collector, Font font, State state,
-                                 float rotation, float distance) {
         String text = state.text;
-        if (text.isEmpty()) {
-            return;
-        }
+        // 字数多时自动缩小，避免超出牌面
         float lineHeight = font.lineHeight;
         float scale = Math.min(BASE_SCALE, MAX_TEXT_HEIGHT / (text.length() * lineHeight));
         float totalHeight = text.length() * lineHeight;
 
         pose.pushPose();
-        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(rotation)));
-        pose.translate(0.0F, 0.0F, -distance);
+        pose.translate(0.5F, 0.5F, 0.5F);
+        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(-state.facing.toYRot())));
+        // 牌面垂直于墙面（法线沿 ±X）：文字转 90 度让字面与板面平行
+        pose.mulPose(new org.joml.Matrix4f().rotateY((float) Math.toRadians(90.0)));
         pose.scale(-scale, -scale, scale);
+
         for (int i = 0; i < text.length(); i++) {
             FormattedCharSequence piece = FormattedCharSequence.forward(String.valueOf(text.charAt(i)), Style.EMPTY);
             float width = font.width(piece);
+            // SEE_THROUGH：关闭深度测试，从牌子的任意一侧都能看到
             collector.submitText(pose, -width / 2.0F, i * lineHeight - totalHeight / 2.0F, piece,
-                    false, Font.DisplayMode.NORMAL, state.lightCoords, 0xFF000000, 0, 0);
+                    false, Font.DisplayMode.SEE_THROUGH, state.lightCoords, 0xFF000000, 0, 0);
         }
         pose.popPose();
     }
